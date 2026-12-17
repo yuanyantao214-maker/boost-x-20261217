@@ -46,6 +46,16 @@ function checkPosts(links: string[]): string {
   return author;
 }
 
+function checkSpacing(ids: bigint[]): number {
+  let widestGapSeconds = 0;
+  for (let i = 1; i < ids.length; i++) {
+    const gapSeconds = Number((ids[i] - ids[i - 1]) >> 22n) / 1000;
+    if (gapSeconds < 0) throw new Error("negative post gap");
+    if (gapSeconds > widestGapSeconds) widestGapSeconds = gapSeconds;
+  }
+  return widestGapSeconds;
+}
+
 const root = setting("MAKEFUN_BOT_DIR", ".");
 const { raw, links } = readPosts(root);
 const author = checkPosts(links);
@@ -55,7 +65,12 @@ const ids = links.map((link) => BigInt(POST_LINK.exec(link)![2]));
 for (let i = 1; i < ids.length; i++) {
   if (ids[i] <= ids[i - 1]) throw new Error("posts out of order");
 }
+const spanSeconds = Number((ids[ids.length - 1] - ids[0]) >> 22n) / 1000;
+if (spanSeconds > 86400) throw new Error("posts span over a day");
 const outDir = setting("MAKEFUN_OUTPUT_DIR", "/output");
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "POSTS.json"), raw, "utf8");
-console.log(`handed in ${links.length} posts by @${author}`);
+const widestGapSeconds = checkSpacing(ids);
+console.log(
+  `handed in ${links.length} posts by @${author} within ${spanSeconds}s, widest gap ${widestGapSeconds}s`,
+);
